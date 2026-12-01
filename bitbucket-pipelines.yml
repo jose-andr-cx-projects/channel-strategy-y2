@@ -3,6 +3,18 @@ image: python:3.12-slim
 
 pipelines:
   custom:
+    plan-new-confluence-pages:
+      - step:
+          name: Preview new executive page structure (read-only)
+          script:
+            - python3 -m pip install --disable-pip-version-check 'Markdown==3.7'
+            - PUBLISH_MODE=plan-create python3 scripts/publish_confluence.py
+    create-new-confluence-pages:
+      - step:
+          name: Create new executive pages (manual approved setup)
+          script:
+            - python3 -m pip install --disable-pip-version-check 'Markdown==3.7'
+            - PUBLISH_MODE=create python3 scripts/publish_confluence.py
     validate-confluence-targets:
       - step:
           name: Validate existing Confluence pages (read-only)
@@ -10,6 +22,12 @@ pipelines:
             - python3 -m pip install --disable-pip-version-check 'Markdown==3.7'
             - PUBLISH_MODE=validate python3 scripts/publish_confluence.py
     publish-to-existing-confluence-pages:
+      - variables:
+          - name: CONFLUENCE_TARGETS_APPROVED
+            default: 'false'
+            allowed-values:
+              - 'false'
+              - 'true'
       - step:
           name: Update four existing Confluence pages (writes content)
           script:
