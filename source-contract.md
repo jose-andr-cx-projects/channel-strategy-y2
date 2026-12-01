@@ -40,7 +40,7 @@ Confluence communicates concise stakeholder-facing outcomes; approved Bitbucket 
 | Experience Concepts and Validation | executive/experience-concepts-and-validation.md | Existing target not established |
 | Stakeholder Playbacks | executive/stakeholder-playbacks.md | Existing target not established |
 
-These are proposed views, not permission to overwrite or archive existing deliverable pages. Before publishing, reconcile approved Bitbucket and Confluence content, preserve detailed records, confirm exact target identities and versions, and use read-only validation before explicitly approved writes. Do not restore the historical export/write-back pipeline blindly: it used a different authority model and can overwrite or archive pages. No live pipeline is configured in this staging tree.
+These are proposed views, not permission to overwrite or archive existing deliverable pages. Before publishing, reconcile approved Bitbucket and Confluence content, preserve detailed records, confirm exact target identities and versions, and use read-only validation before explicitly approved writes. Do not restore the historical export/write-back pipeline blindly: it used a different authority model and can overwrite or archive pages. A manual-only publishing pipeline is staged in this tree; it is not deployed or validated against the organisational workspace. See [migration handover](migration/README.md) for configuration and approval gates.
 
 For each material project update, maintain the affected executive view alongside supporting evidence, verify mapped source coverage and distinguish commit, publication readiness, deployment and content verification. Never imply Jira operations from publication.
 
