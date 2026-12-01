@@ -35,12 +35,12 @@ Confluence communicates concise stakeholder-facing outcomes; approved Bitbucket 
 
 | Proposed executive page | Source | Target verification |
 |---|---|---|
-| Project Management | project-overview.md | Historical existing page ID 1339392001; verify current title, parent, space and version |
-| Discovery and Insights | executive/discovery-and-insights.md | Existing target not established |
-| Experience Concepts and Validation | executive/experience-concepts-and-validation.md | Existing target not established |
-| Stakeholder Playbacks | executive/stakeholder-playbacks.md | Existing target not established |
+| Project Management | project-overview.md | New managed project root under the verified CS space homepage |
+| Discovery and Insights | executive/discovery-and-insights.md | New managed child under Project Management |
+| Experience Concepts and Validation | executive/experience-concepts-and-validation.md | New managed child under Project Management |
+| Stakeholder Playbacks | executive/stakeholder-playbacks.md | New managed child under Project Management |
 
-These are proposed views, not permission to overwrite or archive existing deliverable pages. Before publishing, reconcile approved Bitbucket and Confluence content, preserve detailed records, confirm exact target identities and versions, and use read-only validation before explicitly approved writes. Do not restore the historical export/write-back pipeline blindly: it used a different authority model and can overwrite or archive pages. A manual-only publishing pipeline is staged in this tree; it is not deployed or validated against the organisational workspace. See [migration handover](migration/README.md) for configuration and approval gates.
+On 2 December 2026, José reported archiving the previous pages and authorised creation of the new four-page structure. This is not permission to restore, overwrite or archive other pages. The setup pipeline creates only missing managed pages, and verifies their titles, space, parent and project provenance marker. Before setup, run the read-only creation plan. Before subsequent publishing, validate the managed targets and review the content; approve writes individually. Do not restore the historical export/write-back pipeline blindly: it used a different authority model and can overwrite or archive pages. A manual-only publishing pipeline is staged in this tree; it is not deployed or validated against the organisational workspace. See [migration handover](migration/README.md) for configuration and approval gates.
 
 For each material project update, maintain the affected executive view alongside supporting evidence, verify mapped source coverage and distinguish commit, publication readiness, deployment and content verification. Never imply Jira operations from publication.
 
