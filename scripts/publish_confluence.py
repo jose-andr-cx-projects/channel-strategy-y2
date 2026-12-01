@@ -21,7 +21,7 @@ if urlparse(SITE).scheme != 'https':
     raise RuntimeError('ATLASSIAN_SITE must begin with https://')
 if not SPACE_KEY:
     raise RuntimeError('Confluence space key required')
-if MODE not in ('validate', 'publish'):
+if MODE not in ('validate', 'publish', 'plan-create', 'create'):
     raise RuntimeError('Invalid PUBLISH_MODE')
 
 
@@ -69,7 +69,7 @@ def all_results(path):
 direct = api('GET', '/wiki/rest/api/space/' + quote(SPACE_KEY, safe=''))
 print('Direct space key:', direct.get('key'))
 print('Direct space ID:', direct.get('id'))
-# Bitbucket read-only validation found all four pages in the observed space.
+# Verify the configured organisational space before any page operation.
 EXPECTED_SPACE_ID = os.environ['CONFLUENCE_SPACE_ID']
 if not direct.get('id'):
     raise RuntimeError('Confluence space ID is missing')
@@ -78,17 +78,14 @@ if space_id != EXPECTED_SPACE_ID:
     raise RuntimeError('Unexpected Confluence space ID; stopping')
 
 # All target identities must be explicitly verified in the organisational workspace.
-targets = json.loads(os.environ['CONFLUENCE_TARGETS_JSON'])
+targets = {}
 sources = {
     'project_management': ['project-overview.md'],
     'discovery': ['executive/discovery-and-insights.md'],
     'experience': ['executive/experience-concepts-and-validation.md'],
     'playbacks': ['executive/stakeholder-playbacks.md'],
 }
-if set(targets) != set(sources):
-    raise RuntimeError('Exactly four mapped targets required')
-if len({str(t['id']) for t in targets.values()}) != 4:
-    raise RuntimeError('Duplicate target IDs')
+
 
 def find_unique(key):
     target = targets[key]
@@ -158,6 +155,88 @@ for heading in required_project_management_sections:
     if not re.search(r'(?m)^#{2,3} ' + re.escape(heading) + r'(?:[ \t]|$)', project_management_source):
         raise RuntimeError(f'Project Management content coverage failed: missing {heading}')
 print('Project Management content coverage passed: sprint, roadmap, dependencies.')
+
+# Bootstrap only the new executive structure. Existing unrelated pages are never adopted.
+titles = {
+    'project_management': 'Channel Strategy Y2 - Project Management',
+    'discovery': 'Channel Strategy Y2 - Discovery and Insights',
+    'experience': 'Channel Strategy Y2 - Experience Concepts and Validation',
+    'playbacks': 'Channel Strategy Y2 - Stakeholder Playbacks',
+}
+marker = 'Generated from Channel Strategy Y2 Markdown'
+commit = html.escape(os.environ.get('BITBUCKET_COMMIT', 'unknown'))
+footer = (
+    '<hr/><p>' + marker + '; Bitbucket commit: ' + commit +
+    '. Review status remains as marked in source documents.</p>'
+)
+bodies = {key: render(names) for key, names in sources.items()}
+space = api('GET', '/wiki/api/v2/spaces/' + quote(space_id, safe=''))
+home = str(space.get('homepageId') or '')
+if not home or str(space.get('id')) != space_id:
+    raise RuntimeError('Space homepage not verified')
+homepage = api('GET', '/wiki/api/v2/pages/' + quote(home, safe=''))
+if str(homepage.get('spaceId')) != space_id or homepage.get('status') != 'current':
+    raise RuntimeError('Space homepage identity mismatch')
+
+def locate(key):
+    title = titles[key]
+    matches = [item for item in all_results('/wiki/api/v2/pages?' + urlencode({
+        'space-id': space_id, 'title': title, 'status': 'current', 'limit': 100,
+    })) if item.get('title') == title]
+    if len(matches) > 1:
+        raise RuntimeError('Ambiguous current page: ' + title)
+    if not matches:
+        return None
+    page = api('GET', '/wiki/api/v2/pages/' + str(matches[0]['id']) + '?body-format=storage')
+    if (str(page.get('spaceId')) != space_id or page.get('status') != 'current'
+            or page.get('title') != title
+            or marker not in page.get('body', {}).get('storage', {}).get('value', '')):
+        raise RuntimeError('Existing page is not an identified managed page: ' + title)
+    return page
+
+existing = {key: locate(key) for key in sources}
+root = existing['project_management']
+for key, page in existing.items():
+    if page:
+        parent = home if key == 'project_management' else str(root['id']) if root else None
+        if parent is None or str(page.get('parentId')) != parent:
+            raise RuntimeError('Unexpected parent for ' + titles[key])
+
+if MODE in ('plan-create', 'create'):
+    for key, page in existing.items():
+        print(('KEEP: ' if page else 'CREATE: ') + titles[key])
+    if MODE == 'plan-create':
+        print('Read-only creation plan passed; no writes performed.')
+        raise SystemExit(0)
+    for key in sources:
+        page = existing[key]
+        parent = home if key == 'project_management' else str(existing['project_management']['id'])
+        if not page:
+            # Recheck for collisions immediately before creating.
+            if locate(key):
+                raise RuntimeError('Page appeared during setup; rerun the plan')
+            page = api('POST', '/wiki/api/v2/pages', {
+                'spaceId': space_id, 'status': 'current', 'title': titles[key],
+                'parentId': parent,
+                'body': {'representation': 'storage', 'value': bodies[key] + footer},
+            })
+            verified = locate(key)
+            if not verified or str(verified['id']) != str(page['id']) or str(verified.get('parentId')) != parent:
+                raise RuntimeError('Created page verification failed: ' + titles[key])
+            existing[key] = verified
+            print('CREATED: ' + titles[key] + ' ID ' + str(verified['id']))
+    print('Setup complete. Existing managed pages were not overwritten.')
+else:
+    if not all(existing.values()):
+        raise RuntimeError('Managed pages missing; run creation plan and setup first')
+
+targets = {key: {'id': str(page['id']), 'title': titles[key],
+                 'parent_id': str(page['parentId'])} for key, page in existing.items()}
+if len({target['id'] for target in targets.values()}) != 4:
+    raise RuntimeError('Duplicate target IDs')
+print('Verified target mapping: ' + json.dumps(targets))
+if MODE == 'create':
+    raise SystemExit(0)
 
 # Resolve all targets and source documents before any writes.
 resolved = [(targets[key]['title'], find_unique(key), render(names)) for key, names in sources.items()]
